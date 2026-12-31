@@ -1,0 +1,4 @@
+# Left out of the mod zip, which the workflow builds with `git archive`.
+.gitattributes export-ignore
+.gitignore     export-ignore
+.github        export-ignore
