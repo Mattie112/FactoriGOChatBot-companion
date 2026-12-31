@@ -3,15 +3,26 @@ local baseFile = "factorigo-chat-bot.log"
 
 local function log_message(msg)
     msg = game.tick .. " " .. msg
+    -- In multiplayer only the server (0) has to write the log, otherwise every client gets a copy on their own disk
+    local for_player = nil
+    if game.is_multiplayer() then for_player = 0 end
     helpers.write_file(
         baseFolder .. baseFile,
         "[FactoriGOChatBot]: " .. serpent.line(msg, {comment = false}) .. "\n",
-        true
+        true,
+        for_player
     )
 end
 
+local function get_allowed_forces()
+    -- The setting does not exist when this file is added to the control.lua of a save (so without using the mod)
+    local setting = settings.global["fgcb-allowed-forces"]
+    return setting and setting.value or "player"
+end
+
 local function check_force(force)
-    for name in string.gmatch(settings.global["fgcb-allowed-forces"].value, "([^,]+)") do
+    for entry in string.gmatch(get_allowed_forces(), "([^,]+)") do
+        local name = entry:match("^%s*(.-)%s*$")
         if force.name:lower() == name:lower() then
             return true
         end
@@ -41,7 +52,8 @@ script.on_event(
     defines.events.on_rocket_launched,
     function(event)
         if not check_force(event.rocket.force) then return end
-        storage.rocketLaunched = storage.rocketLaunched or 0
+        -- Saves started with version 0.7.2 have a table here instead of a number
+        if type(storage.rocketLaunched) ~= "number" then storage.rocketLaunched = 0 end
         storage.rocketLaunched = storage.rocketLaunched + 1
         log_message("[ROCKET_LAUNCHED:" .. storage.rocketLaunched .. "]")
     end
@@ -71,7 +83,8 @@ script.on_event(
             causeText = event.cause.name
         end
 
-        if causeText == "character" then
+        -- A character does not always have a player (for example when it was created by another mod)
+        if causeText == "character" and event.cause.player then
             causeText = event.cause.player.name
         end
 
