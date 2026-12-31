@@ -20,7 +20,6 @@ Extra data supported:
 
 1. Raise `version` in `info.json` and merge that to `main`.
 2. Publish a release on GitHub with the tag `v<version>`, for example `v0.10.1`.
+3. GitHub Actions builds the zip and attaches it to the release. Download it there and upload it to the [mod portal](https://mods.factorio.com/mod/FactoriGOChatBot-companion).
 
-GitHub Actions then builds the zip, attaches it to the release and uploads it to the [mod portal](https://mods.factorio.com/mod/FactoriGOChatBot-companion). A pre-release is not uploaded to the mod portal. Every pull request also gets a zip to test with.
-
-The upload needs an API key with the usage `ModPortal: Upload Mods`, made on https://factorio.com/profile and stored as the repository secret `FACTORIO_API_KEY`. Without it, that step is skipped.
+Every pull request also gets a zip to test with.

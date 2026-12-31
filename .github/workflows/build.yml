@@ -3,9 +3,8 @@ name: Build
 # Every PR and every push to main builds the mod zip as a test build.
 #
 # Publishing a release on GitHub (tag vX.Y.Z, the same version as in
-# info.json) also attaches the zip to that release and uploads it to the
-# Factorio mod portal. The portal upload needs the repository secret
-# FACTORIO_API_KEY, see the README. Pre-releases do not go to the portal.
+# info.json) also attaches the zip to that release. Uploading it to the
+# Factorio mod portal is done by hand.
 
 on:
   push:
@@ -145,47 +144,3 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
           FILE: ${{ needs.build.outputs.file }}
         run: gh release upload "$TAG" "$FILE" --clobber
-
-  mod-portal:
-    # https://wiki.factorio.com/Mod_upload_API
-    # If only this job fails, "Re-run failed jobs" tries the upload again.
-    name: Upload to the Factorio mod portal
-    needs: build
-    if: github.event_name == 'release' && !github.event.release.prerelease
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: ${{ needs.build.outputs.file }}
-          # Without this the action unpacks the mod zip.
-          skip-decompress: true
-
-      - name: Upload
-        env:
-          API_KEY: ${{ secrets.FACTORIO_API_KEY }}
-          FILE: ${{ needs.build.outputs.file }}
-        run: |
-          if [ -z "$API_KEY" ]; then
-            echo "::warning::FACTORIO_API_KEY is not set, upload $FILE to the mod portal by hand"
-            exit 0
-          fi
-
-          # Only the error fields are printed: the upload URL is as good as
-          # a password for this upload.
-          fail() {
-            echo "::error::$1: $(jq -r '"\(.error): \(.message)"' <<< "$2" 2>/dev/null || echo 'unexpected response')"
-            exit 1
-          }
-
-          # The file name is <name>_<version>.zip.
-          response="$(curl -sS --max-time 60 \
-            -H "Authorization: Bearer $API_KEY" \
-            --form-string "mod=${FILE%_*}" \
-            https://mods.factorio.com/api/v2/mods/releases/init_upload)"
-          url="$(jq -r '.upload_url // empty' <<< "$response" 2>/dev/null || true)"
-          [ -n "$url" ] || fail "Starting the upload failed" "$response"
-
-          response="$(curl -sS --max-time 300 -F "file=@$FILE" "$url")"
-          success="$(jq -r .success <<< "$response" 2>/dev/null || true)"
-          [ "$success" = true ] || fail "The upload failed" "$response"
-          echo "Uploaded $FILE to https://mods.factorio.com/mod/${FILE%_*}"
